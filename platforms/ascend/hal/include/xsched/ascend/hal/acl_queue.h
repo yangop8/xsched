@@ -23,7 +23,7 @@ public:
     virtual bool          SupportDynamicLevel()  override { return false; }
     virtual XPreemptLevel GetMaxSupportedLevel() override { return kPreemptLevelBlock; }
 
-private:
+protected:
     const aclrtStream kStream;
     XDevice           device_;
     int32_t           device_id_ = 0;
