@@ -1,7 +1,9 @@
 #include "xsched/protocol/device.h"
 #include "xsched/ascend/hal.h"
+#include <xsched/utils/env.h>
 #include "xsched/ascend/hal/driver.h"
 #include "xsched/ascend/hal/acl_queue.h"
+#include "xsched/ascend/hal/acl_queue_lv2.h"
 #include "xsched/ascend/hal/acl_assert.h"
 #include "xsched/ascend/hal/acl_command.h"
 
@@ -51,7 +53,19 @@ EXPORT_C_FUNC XResult AclQueueCreate(HwQueueHandle *hwq, aclrtStream stream)
     }
 
     HwQueueHandle hwq_h = GetHwQueueHandle(stream);
-    auto res = HwQueueManager::Add(hwq_h, [&]() { return std::make_shared<AclQueue>(stream); });
+    int64_t env_lv2 = 0;
+    bool lv2_enabled = GetEnvInt64("XSCHED_ASCEND_LEVEL2", env_lv2) && (env_lv2 != 0);
+
+    auto res = HwQueueManager::Add(hwq_h, [&]() -> std::shared_ptr<AclQueue> {
+        if (!lv2_enabled) return std::make_shared<AclQueue>(stream);
+
+        auto q = std::make_shared<AclQueueLv2>(stream);
+        if (!q->IsInitialized()) {
+            XWARN("AclQueueLv2 initialization failed, fallback to AclQueue");
+            return std::make_shared<AclQueue>(stream);
+        }
+        return q;
+    });
     if (res == kXSchedSuccess) *hwq = hwq_h;
     return res;
 }
